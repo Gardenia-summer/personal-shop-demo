@@ -1,11 +1,5 @@
 import { http } from './http'
-
-export interface ApiResponse<T> {
-  code: number
-  message: string
-  data: T
-  timestamp: string
-}
+import type { ApiResponse } from './types'
 
 export interface HealthStatus {
   status: string

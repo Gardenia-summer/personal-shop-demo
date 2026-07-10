@@ -5,8 +5,9 @@ Personal Shop Demo 是一个用于技术学习和求职展示的前后端分离�
 ## 技术栈
 
 - 前端：Vue 3、TypeScript、Vite、Vue Router、Pinia、Axios、Element Plus
-- 后端：Spring Boot 3.x、Java 21、Maven
-- 后续计划：Spring Security、JWT、MyBatis-Plus、MySQL 8.x、Knife4j/Swagger、Docker Compose、Nginx
+- 后端：Spring Boot 3.x、Java 21、Maven、Spring Security、JWT、MyBatis-Plus
+- 数据库：MySQL 8.x
+- 后续计划：Knife4j/Swagger、Docker Compose、Nginx
 
 ## 目录结构
 
@@ -41,14 +42,32 @@ http://localhost:8080
 
 ## 后端启动
 
-请先确保本机已安装并配置 JDK 21。
+请先确保本机已安装并配置 JDK 21，并已经执行 `sql/init.sql`。开发环境默认连接：
+
+```text
+jdbc:mysql://localhost:3306/personal_shop
+```
+
+数据库密码和 JWT 密钥通过环境变量传入，不要把真实密钥提交到 Git：
 
 ```powershell
 cd backend
+$env:DB_USERNAME="root"
+$env:DB_PASSWORD="你的本地 MySQL 密码"
+$env:JWT_SECRET="请替换为至少 32 字节的随机字符串"
 .\mvnw.cmd spring-boot:run
 ```
 
-健康检查接口：
+如果本地 `root` 账号没有密码，可不设置 `DB_PASSWORD`。项目内的 JWT 默认值只用于本地 Demo，部署时必须通过 `JWT_SECRET` 覆盖。
+
+后端测试使用独立的 H2 内存数据库，不会修改本地 MySQL：
+
+```powershell
+cd backend
+.\mvnw.cmd clean test
+```
+
+健康检查接口需要携带登录 token：
 
 ```text
 GET http://localhost:8080/api/health
@@ -112,6 +131,48 @@ SELECT name, price, stock FROM product;
 
 SQL 中保存的是 BCrypt 密码哈希，不保存明文密码。
 
+## 登录注册与 JWT
+
+后端认证接口：
+
+| 方法 | 地址 | 说明 | 是否放行 |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/register` | 注册普通用户 | 是 |
+| `POST` | `/api/auth/login` | 登录并返回 JWT | 是 |
+| `GET` | `/api/auth/me` | 获取当前登录用户 | 否 |
+| `GET` | `/api/admin/health` | 验证 ADMIN 权限 | 仅 ADMIN |
+
+JWT 至少包含 `userId`、`username`、`role`，默认有效期为 2 小时。前端会保存 token 和用户信息，请求时自动添加：
+
+```text
+Authorization: Bearer <token>
+```
+
+Spring Security 规则：
+
+- `POST /api/auth/register`、`POST /api/auth/login`：匿名访问。
+- `GET /api/products/**`：匿名访问。
+- `/api/admin/**`：必须登录且角色为 `ADMIN`。
+- 其余接口：必须登录。
+
+前端页面：
+
+- `/login`：账号登录，支持快速填入两个测试账号。
+- `/register`：注册普通用户。
+- `/`：登录后的账户页，可验证普通接口和 ADMIN 接口。
+
+可以直接在网页中验证权限，也可以在 PowerShell 中执行：
+
+```powershell
+$body = @{ username = "admin"; password = "123456" } | ConvertTo-Json
+$login = Invoke-RestMethod -Method Post -Uri "http://localhost:8080/api/auth/login" -ContentType "application/json" -Body $body
+$token = $login.data.token
+Invoke-RestMethod -Uri "http://localhost:8080/api/auth/me" -Headers @{ Authorization = "Bearer $token" }
+Invoke-RestMethod -Uri "http://localhost:8080/api/admin/health" -Headers @{ Authorization = "Bearer $token" }
+```
+
+把用户名改为 `user` 后访问 `/api/admin/health`，应返回 HTTP `403` 和“权限不足，无法访问该资源”。
+
 ## 本轮已完成
 
 - 创建单仓库项目骨架。
@@ -125,14 +186,19 @@ SQL 中保存的是 BCrypt 密码哈希，不保存明文密码。
 - 添加 MySQL 初始化脚本 `sql/init.sql`。
 - 创建用户、商品分类、商品、购物车、地址、订单、支付、支付回调日志和库存流水表。
 - 添加基础测试账号、分类和商品数据。
+- 接入 MyBatis-Plus 和 MySQL 数据源。
+- 实现用户注册、登录、当前用户接口和 BCrypt 密码存储。
+- 实现 JWT 生成、解析、过期处理和请求过滤器。
+- 实现 Spring Security 匿名、登录用户和 ADMIN 权限规则。
+- 新增前端登录页、注册页、Pinia 用户状态、Axios 拦截器和路由守卫。
 
 ## 当前占位内容
 
-- 前端仅包含首页占位视图和基础路由。
-- 后端仅包含健康检查接口、统一返回和全局异常处理。
-- 已有数据库初始化 SQL，但后端暂未配置数据源，也未接入 MyBatis-Plus。
-- 暂未接入登录认证、JWT、商品接口、购物车、订单、库存、MockPay、后台管理和 Docker 部署。
+- 商品列表和详情接口尚未实现，`GET /api/products/**` 目前仅配置了匿名放行规则。
+- 购物车、地址、订单、库存、MockPay 和正式后台管理业务尚未实现。
+- 当前 ADMIN 接口只有权限验证用的 `/api/admin/health`。
+- 尚未接入 Knife4j/Swagger、Docker Compose 和 Nginx。
 
 ## 下一轮建议
 
-建议下一轮优先完成后端数据库接入：引入 MyBatis-Plus、MySQL Driver，配置数据源，并创建用户、商品分类和商品的 Entity / Mapper 基础代码。
+建议下一轮实现商品分类、商品列表和商品详情：补齐 Product / ProductCategory 的 Entity、Mapper、Service、Controller，并在前端加入公开商品列表页。
