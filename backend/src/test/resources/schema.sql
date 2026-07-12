@@ -1,4 +1,5 @@
 DROP TABLE IF EXISTS inventory_log;
+DROP TABLE IF EXISTS payment_notify_log;
 DROP TABLE IF EXISTS payment;
 DROP TABLE IF EXISTS order_item;
 DROP TABLE IF EXISTS shop_order;
@@ -142,6 +143,22 @@ CREATE TABLE payment
     deleted    TINYINT        NOT NULL DEFAULT 0,
     PRIMARY KEY (id),
     CONSTRAINT uk_test_payment_no UNIQUE (payment_no)
+);
+
+CREATE TABLE payment_notify_log
+(
+    id              BIGINT        NOT NULL AUTO_INCREMENT,
+    payment_no      VARCHAR(64)   NOT NULL,
+    order_no        VARCHAR(64)   NOT NULL,
+    provider        VARCHAR(30)   NOT NULL DEFAULT 'MOCK',
+    notify_type     VARCHAR(30)   NOT NULL,
+    notify_payload  VARCHAR(4000) NOT NULL,
+    process_status  VARCHAR(30)   NOT NULL DEFAULT 'PENDING',
+    process_message VARCHAR(255)  NULL,
+    created_at      TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted         TINYINT       NOT NULL DEFAULT 0,
+    PRIMARY KEY (id)
 );
 
 CREATE TABLE inventory_log

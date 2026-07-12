@@ -84,6 +84,8 @@ const paymentStatusLabel = computed(() => {
       return '已关闭'
     case 'FAILED':
       return '支付失败'
+    case 'TIMEOUT':
+      return '支付超时'
     default:
       return '暂无支付记录'
   }

@@ -240,11 +240,35 @@ Spring Security 规则：
 }
 ```
 
-后端在同一个数据库事务中执行：验证地址属于当前用户、合并重复商品、查询商品真实价格、校验上架状态和库存、写入 `shop_order`、写入带名称/图片/单价快照的 `order_item`、创建 `provider = MOCK` 且 `status = INIT` 的 `payment`，最后清理对应购物车项。创建订单时不扣减库存，也不写 `inventory_log`；库存扣减与流水将在 MockPay 支付成功处理时实现。
+后端在同一个数据库事务中执行：验证地址属于当前用户、合并重复商品、查询商品真实价格、校验上架状态和库存、写入 `shop_order`、写入带名称/图片/单价快照的 `order_item`、创建 `provider = MOCK` 且 `status = INIT` 的 `payment`，最后清理对应购物车项。创建订单时不扣减库存，也不写 `inventory_log`；库存会在 MockPay 支付成功时扣减。
 
 订单状态包括 `PENDING_PAYMENT`、`PAID`、`SHIPPED`、`COMPLETED`、`CANCELLED` 和预留的 `REFUNDED`。只有 `PENDING_PAYMENT` 可以取消，取消时写入 `cancelled_at` 并将初始化支付单关闭为 `CLOSED`。
 
 现有数据库不需要为本轮重新执行 `init.sql`，代码会显式写入支付渠道和状态。全新初始化时，`payment` 的默认值也已更新为 `MOCK / INIT`。
+
+## MockPay 模拟支付
+
+| 方法 | 地址 | 说明 |
+| --- | --- | --- |
+| `POST` | `/api/payments/mock/success` | 模拟支付成功，更新订单并扣减库存 |
+| `POST` | `/api/payments/mock/fail` | 模拟支付失败，订单保持待支付 |
+| `POST` | `/api/payments/mock/timeout` | 模拟支付超时，订单保持待支付 |
+| `GET` | `/api/payments/{paymentNo}` | 查询当前用户自己的支付记录 |
+
+三个模拟通知接口都接收支付单号和金额：
+
+```json
+{
+  "paymentNo": "PAY202607121200000001ABCDEF1234",
+  "amount": 3999.00
+}
+```
+
+支付状态包括 `INIT`、`SUCCESS`、`FAILED`、`TIMEOUT` 和 `CLOSED`。成功处理会在同一事务中锁定支付单和订单，校验通知金额、支付单金额和订单应付金额一致，再按商品 ID 顺序锁定商品、条件扣减库存、写入 `inventory_log`、更新 `payment` 为 `SUCCESS`、更新 `shop_order` 为 `PAID`，最后写入 `payment_notify_log`。
+
+支付成功幂等规则：同一个 `paymentNo` 再次收到 success 时，如果支付单已经是 `SUCCESS` 且订单已经是 `PAID`，接口仍返回成功，但不会再次扣库存或写库存流水，只会新增一条已幂等处理的通知日志。已取消订单和已关闭支付单不能支付成功。
+
+金额不一致、库存不足等业务异常会回滚支付主事务。失败原因通过独立的 `REQUIRES_NEW` 事务写入 `payment_notify_log`，因此可以保留排查记录，同时不会留下部分库存或状态更新。
 
 前端页面：
 
@@ -256,7 +280,8 @@ Spring Security 规则：
 - `/cart`：登录用户的购物车，可修改数量、勾选、删除和清空商品。
 - `/profile/addresses`：登录用户的收货地址管理。
 - `/checkout`：展示已选商品、选择收货地址并提交订单。
-- `/mock-pay?orderNo=xxx&paymentNo=xxx`：MockPay 模拟收银台，不产生真实交易。
+- `/mock-pay?orderNo=xxx&paymentNo=xxx`：MockPay 模拟收银台，可模拟成功、失败和超时。
+- `/payment-result?paymentNo=xxx`：查询后端支付记录并展示支付结果。
 - `/orders`：当前用户订单列表，可筛选、查看、取消或继续支付。
 - `/orders/:orderNo`：当前用户订单详情。
 - `/admin/products`：管理员商品列表，可调整状态和库存。
@@ -309,13 +334,18 @@ Invoke-RestMethod -Uri "http://localhost:8080/api/admin/health" -Headers @{ Auth
 - 创建 `MOCK / INIT` 支付记录，并预留库存流水实体和 Mapper。
 - 新增结算提交、MockPay、用户订单和管理员订单页面。
 - 添加服务端价格、事务、权限隔离、取消状态和支付记录集成测试。
+- 实现 MockPay 成功、失败、超时和支付记录查询接口。
+- 实现支付成功行锁与幂等处理、库存扣减和库存流水。
+- 实现支付通知成功日志和独立事务失败留痕。
+- 新增 MockPay 三种模拟操作和支付结果页面。
+- 添加重复成功、金额篡改、库存不足和取消订单支付测试。
 
 ## 当前占位内容
 
-- MockPay 当前只展示支付单；支付成功回调、幂等处理、库存扣减/回滚和后台发货尚未实现。
+- 后台发货、用户确认收货、退款和库存回滚尚未实现。
 - 商品图片目前只保存 URL，没有真实上传服务。
 - 尚未接入 Knife4j/Swagger、Docker Compose 和 Nginx。
 
 ## 下一轮建议
 
-建议下一轮实现 MockPay 支付与幂等回调：支付成功后在事务中更新支付单和订单状态、条件扣减库存、写入 `inventory_log`，重复回调不得重复扣库存。
+建议下一轮实现订单履约：管理员发货、用户确认收货、订单状态流转校验，并补充发货时间和完成时间展示。

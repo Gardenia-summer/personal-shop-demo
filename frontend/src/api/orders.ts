@@ -9,7 +9,7 @@ export type OrderStatus =
   | 'CANCELLED'
   | 'REFUNDED'
 
-export type PaymentStatus = 'INIT' | 'SUCCESS' | 'CLOSED' | 'FAILED'
+export type PaymentStatus = 'INIT' | 'SUCCESS' | 'FAILED' | 'TIMEOUT' | 'CLOSED'
 
 export interface OrderCreateItemRequest {
   productId: number
