@@ -23,6 +23,24 @@ const router = createRouter({
       component: () => import('@/views/ProductDetailView.vue')
     },
     {
+      path: '/cart',
+      name: 'cart',
+      component: () => import('@/views/CartView.vue'),
+      meta: { requiresAuth: true }
+    },
+    {
+      path: '/profile/addresses',
+      name: 'addresses',
+      component: () => import('@/views/AddressView.vue'),
+      meta: { requiresAuth: true }
+    },
+    {
+      path: '/checkout',
+      name: 'checkout',
+      component: () => import('@/views/CheckoutView.vue'),
+      meta: { requiresAuth: true }
+    },
+    {
       path: '/admin/products',
       name: 'admin-products',
       component: () => import('@/views/admin/AdminProductListView.vue'),

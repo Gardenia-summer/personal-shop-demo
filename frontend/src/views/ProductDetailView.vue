@@ -30,6 +30,25 @@
 
             <strong class="product-price">¥{{ formatPrice(product.price) }}</strong>
 
+            <div class="purchase-actions">
+              <el-input-number
+                v-model="quantity"
+                :min="1"
+                :max="Math.max(product.stock, 1)"
+                :disabled="product.stock <= 0 || adding"
+                aria-label="购买数量"
+              />
+              <el-button
+                type="primary"
+                :loading="adding"
+                :disabled="product.stock <= 0"
+                @click="addToCart"
+              >
+                <ShoppingCart :size="18" aria-hidden="true" />
+                {{ product.stock > 0 ? '加入购物车' : '暂时缺货' }}
+              </el-button>
+            </div>
+
             <dl class="product-facts">
               <div>
                 <dt>库存</dt>
@@ -64,18 +83,24 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowLeft } from '@lucide/vue'
+import { ArrowLeft, ShoppingCart } from '@lucide/vue'
 
 import AppLayout from '@/components/AppLayout.vue'
 import ProductImage from '@/components/ProductImage.vue'
 import { getProduct, type Product } from '@/api/products'
+import { useCartStore } from '@/stores/cart'
+import { useUserStore } from '@/stores/user'
 import { getApiErrorMessage, getApiErrorStatus } from '@/utils/apiError'
 
 const route = useRoute()
 const router = useRouter()
+const cartStore = useCartStore()
+const userStore = useUserStore()
 const product = ref<Product | null>(null)
 const loading = ref(false)
 const notFound = ref(false)
+const adding = ref(false)
+const quantity = ref(1)
 
 const formatPrice = (price: number) => Number(price).toFixed(2)
 
@@ -98,6 +123,30 @@ const loadProduct = async () => {
     }
   } finally {
     loading.value = false
+  }
+}
+
+const addToCart = async () => {
+  if (!product.value || product.value.stock <= 0) {
+    return
+  }
+
+  if (!userStore.isLoggedIn) {
+    await router.push({
+      name: 'login',
+      query: { redirect: route.fullPath }
+    })
+    return
+  }
+
+  adding.value = true
+  try {
+    await cartStore.addProduct(product.value.id, quantity.value)
+    ElMessage.success(`已将 ${quantity.value} 件商品加入购物车`)
+  } catch (error) {
+    ElMessage.error(getApiErrorMessage(error, '加入购物车失败'))
+  } finally {
+    adding.value = false
   }
 }
 
@@ -165,6 +214,23 @@ onMounted(() => {
   font-size: 28px;
 }
 
+.purchase-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.purchase-actions .el-button {
+  min-width: 150px;
+}
+
+.purchase-actions .el-button :deep(span) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
 .product-facts {
   margin: 30px 0 0;
   border-top: 1px solid #dfe4eb;
@@ -213,6 +279,16 @@ onMounted(() => {
 
   .detail-info h1 {
     font-size: 25px;
+  }
+
+  .purchase-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .purchase-actions :deep(.el-input-number),
+  .purchase-actions .el-button {
+    width: 100%;
   }
 }
 </style>

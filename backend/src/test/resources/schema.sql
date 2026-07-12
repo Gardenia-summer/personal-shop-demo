@@ -1,3 +1,5 @@
+DROP TABLE IF EXISTS user_address;
+DROP TABLE IF EXISTS cart_item;
 DROP TABLE IF EXISTS product;
 DROP TABLE IF EXISTS product_category;
 DROP TABLE IF EXISTS `user`;
@@ -48,5 +50,35 @@ CREATE TABLE product
     created_at  TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at  TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted     TINYINT        NOT NULL DEFAULT 0,
+    PRIMARY KEY (id)
+);
+
+CREATE TABLE cart_item
+(
+    id         BIGINT    NOT NULL AUTO_INCREMENT,
+    user_id    BIGINT    NOT NULL,
+    product_id BIGINT    NOT NULL,
+    quantity   INT       NOT NULL DEFAULT 1,
+    selected   TINYINT   NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted    TINYINT   NOT NULL DEFAULT 0,
+    PRIMARY KEY (id)
+);
+
+CREATE TABLE user_address
+(
+    id              BIGINT       NOT NULL AUTO_INCREMENT,
+    user_id         BIGINT       NOT NULL,
+    receiver_name   VARCHAR(50)  NOT NULL,
+    receiver_phone  VARCHAR(20)  NOT NULL,
+    province        VARCHAR(50)  NOT NULL,
+    city            VARCHAR(50)  NOT NULL,
+    district        VARCHAR(50)  NOT NULL,
+    detail_address  VARCHAR(255) NOT NULL,
+    is_default      TINYINT      NOT NULL DEFAULT 0,
+    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted         TINYINT      NOT NULL DEFAULT 0,
     PRIMARY KEY (id)
 );

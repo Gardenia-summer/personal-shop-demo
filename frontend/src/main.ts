@@ -6,6 +6,7 @@ import App from './App.vue'
 import { setUnauthorizedHandler } from './api/http'
 import router from './router'
 import { pinia } from './stores'
+import { useCartStore } from './stores/cart'
 import { useUserStore } from './stores/user'
 import './styles/main.css'
 
@@ -18,6 +19,7 @@ app.use(ElementPlus)
 setUnauthorizedHandler(async (message) => {
   ElMessage.error(message)
   useUserStore(pinia).clearAuth()
+  useCartStore(pinia).resetCart()
 
   if (router.currentRoute.value.name !== 'login') {
     await router.replace({

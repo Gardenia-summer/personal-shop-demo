@@ -9,6 +9,10 @@
 
         <nav class="main-nav" aria-label="主导航">
           <RouterLink to="/products">商品</RouterLink>
+          <RouterLink v-if="userStore.isLoggedIn" to="/cart">
+            购物车<span v-if="cartStore.totalQuantity" class="cart-count">{{ cartStore.totalQuantity }}</span>
+          </RouterLink>
+          <RouterLink v-if="userStore.isLoggedIn" to="/profile/addresses">地址</RouterLink>
           <RouterLink v-if="userStore.isLoggedIn" to="/">账户</RouterLink>
           <RouterLink v-if="userStore.isAdmin" to="/admin/products">商品管理</RouterLink>
         </nav>
@@ -40,10 +44,12 @@
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
+import { onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { LogOut, Store } from '@lucide/vue'
 
 import { useUserStore } from '@/stores/user'
+import { useCartStore } from '@/stores/cart'
 
 withDefaults(defineProps<{
   contentClass?: string
@@ -53,12 +59,20 @@ withDefaults(defineProps<{
 
 const router = useRouter()
 const userStore = useUserStore()
+const cartStore = useCartStore()
 
 const logout = async () => {
   userStore.clearAuth()
+  cartStore.resetCart()
   ElMessage.success('已退出登录')
   await router.replace({ name: 'login' })
 }
+
+onMounted(() => {
+  if (userStore.isLoggedIn) {
+    void cartStore.ensureLoaded().catch(() => undefined)
+  }
+})
 </script>
 
 <style scoped>
@@ -103,6 +117,20 @@ const logout = async () => {
   left: 13px;
   height: 2px;
   background: #d14d3f;
+}
+
+.cart-count {
+  min-width: 18px;
+  height: 18px;
+  display: inline-grid;
+  place-items: center;
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 9px;
+  color: #ffffff;
+  background: #c33f33;
+  font-size: 11px;
+  line-height: 1;
 }
 
 .page-content {
