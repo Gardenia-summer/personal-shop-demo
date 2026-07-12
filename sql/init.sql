@@ -67,7 +67,7 @@ CREATE TABLE product
     price       DECIMAL(10, 2)  NOT NULL COMMENT 'Sale price',
     stock       INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT 'Current stock',
     cover_image VARCHAR(255)    NULL COMMENT 'Cover image url',
-    status      VARCHAR(20)     NOT NULL DEFAULT 'ON_SALE' COMMENT 'ON_SALE or OFF_SALE',
+    status      VARCHAR(20)     NOT NULL DEFAULT 'DRAFT' COMMENT 'DRAFT, ON_SALE or OFF_SALE',
     sort        INT             NOT NULL DEFAULT 0 COMMENT 'Sort weight',
     created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Created time',
     updated_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Updated time',
@@ -276,4 +276,4 @@ VALUES
      'https://example.com/images/keyboard.png', 'ON_SALE', 30),
     (4, '不锈钢保温杯', '日常通勤和居家使用',
      'Demo 商品：用于丰富生活家居分类。', 3, 79.90, 150,
-     'https://example.com/images/cup.png', 'ON_SALE', 40);
+     'https://example.com/images/cup.png', 'DRAFT', 40);

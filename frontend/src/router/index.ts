@@ -13,6 +13,34 @@ const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
+      path: '/products',
+      name: 'products',
+      component: () => import('@/views/ProductListView.vue')
+    },
+    {
+      path: '/products/:id',
+      name: 'product-detail',
+      component: () => import('@/views/ProductDetailView.vue')
+    },
+    {
+      path: '/admin/products',
+      name: 'admin-products',
+      component: () => import('@/views/admin/AdminProductListView.vue'),
+      meta: { requiresAdmin: true }
+    },
+    {
+      path: '/admin/products/create',
+      name: 'admin-product-create',
+      component: () => import('@/views/admin/AdminProductCreateView.vue'),
+      meta: { requiresAdmin: true }
+    },
+    {
+      path: '/admin/products/:id/edit',
+      name: 'admin-product-edit',
+      component: () => import('@/views/admin/AdminProductEditView.vue'),
+      meta: { requiresAdmin: true }
+    },
+    {
       path: '/login',
       name: 'login',
       component: () => import('@/views/LoginView.vue'),
@@ -31,11 +59,15 @@ router.beforeEach(async (to) => {
   const userStore = useUserStore(pinia)
   await userStore.initialize()
 
-  if (to.meta.requiresAuth && !userStore.isLoggedIn) {
+  if ((to.meta.requiresAuth || to.meta.requiresAdmin) && !userStore.isLoggedIn) {
     return {
       name: 'login',
       query: { redirect: to.fullPath }
     }
+  }
+
+  if (to.meta.requiresAdmin && !userStore.isAdmin) {
+    return { name: 'products' }
   }
 
   if (to.meta.guestOnly && userStore.isLoggedIn) {

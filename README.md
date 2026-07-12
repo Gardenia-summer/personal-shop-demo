@@ -155,11 +155,48 @@ Spring Security 规则：
 - `/api/admin/**`：必须登录且角色为 `ADMIN`。
 - 其余接口：必须登录。
 
+## 商品模块
+
+用户端接口：
+
+| 方法 | 地址 | 说明 |
+| --- | --- | --- |
+| `GET` | `/api/products` | 查询已上架商品，支持 `page`、`size`、`keyword`、`categoryId` |
+| `GET` | `/api/products/{id}` | 查询已上架商品详情 |
+| `GET` | `/api/products/categories` | 查询启用的商品分类 |
+
+管理员接口：
+
+| 方法 | 地址 | 说明 |
+| --- | --- | --- |
+| `GET` | `/api/admin/products` | 分页查询未删除商品，支持关键词和状态筛选 |
+| `GET` | `/api/admin/products/{id}` | 查询后台商品详情 |
+| `POST` | `/api/admin/products` | 新增商品，默认状态为 `DRAFT` |
+| `PUT` | `/api/admin/products/{id}` | 编辑商品基础信息 |
+| `DELETE` | `/api/admin/products/{id}` | 逻辑删除商品 |
+| `PUT` | `/api/admin/products/{id}/status` | 修改商品状态 |
+| `PUT` | `/api/admin/products/{id}/stock` | 修改商品库存，库存不能小于 0 |
+
+商品状态：
+
+- `DRAFT`：草稿，用户端不可见。
+- `ON_SALE`：已上架，用户端可以查询。
+- `OFF_SALE`：已下架，用户端不可见。
+
+商品价格在后端使用 `BigDecimal`，数据库使用 `DECIMAL(10,2)`。商品图片第一版只保存 URL，暂不提供真实上传。
+
+如果已经执行过旧版 `init.sql`，不需要为了商品模块重新初始化数据库；现有 `product.status` 字段可以直接保存新增状态。重新执行完整脚本会删除并重建演示数据。
+
 前端页面：
 
 - `/login`：账号登录，支持快速填入两个测试账号。
 - `/register`：注册普通用户。
 - `/`：登录后的账户页，可验证普通接口和 ADMIN 接口。
+- `/products`：公开商品列表，支持关键词、分类和分页。
+- `/products/:id`：公开商品详情。
+- `/admin/products`：管理员商品列表，可调整状态和库存。
+- `/admin/products/create`：管理员新增商品。
+- `/admin/products/:id/edit`：管理员编辑商品。
 
 可以直接在网页中验证权限，也可以在 PowerShell 中执行：
 
@@ -191,14 +228,17 @@ Invoke-RestMethod -Uri "http://localhost:8080/api/admin/health" -Headers @{ Auth
 - 实现 JWT 生成、解析、过期处理和请求过滤器。
 - 实现 Spring Security 匿名、登录用户和 ADMIN 权限规则。
 - 新增前端登录页、注册页、Pinia 用户状态、Axios 拦截器和路由守卫。
+- 实现商品实体、分类实体、MyBatis-Plus 分页和逻辑删除查询。
+- 实现用户端商品分页、搜索、分类筛选和详情接口。
+- 实现管理员商品新增、编辑、逻辑删除、状态和库存接口。
+- 新增公开商品列表、商品详情和三个管理员商品页面。
 
 ## 当前占位内容
 
-- 商品列表和详情接口尚未实现，`GET /api/products/**` 目前仅配置了匿名放行规则。
-- 购物车、地址、订单、库存、MockPay 和正式后台管理业务尚未实现。
-- 当前 ADMIN 接口只有权限验证用的 `/api/admin/health`。
+- 购物车、地址、订单、订单库存扣减/回滚、MockPay 和其他后台业务尚未实现。
+- 商品图片目前只保存 URL，没有真实上传服务。
 - 尚未接入 Knife4j/Swagger、Docker Compose 和 Nginx。
 
 ## 下一轮建议
 
-建议下一轮实现商品分类、商品列表和商品详情：补齐 Product / ProductCategory 的 Entity、Mapper、Service、Controller，并在前端加入公开商品列表页。
+建议下一轮实现购物车模块：加入购物车、修改数量、勾选商品、删除购物车项，并确保普通用户只能操作自己的购物车数据。
