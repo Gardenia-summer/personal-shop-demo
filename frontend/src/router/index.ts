@@ -41,6 +41,24 @@ const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
+      path: '/orders',
+      name: 'orders',
+      component: () => import('@/views/OrderListView.vue'),
+      meta: { requiresAuth: true }
+    },
+    {
+      path: '/orders/:orderNo',
+      name: 'order-detail',
+      component: () => import('@/views/OrderDetailView.vue'),
+      meta: { requiresAuth: true }
+    },
+    {
+      path: '/mock-pay',
+      name: 'mock-pay',
+      component: () => import('@/views/MockPayView.vue'),
+      meta: { requiresAuth: true }
+    },
+    {
       path: '/admin/products',
       name: 'admin-products',
       component: () => import('@/views/admin/AdminProductListView.vue'),
@@ -56,6 +74,18 @@ const router = createRouter({
       path: '/admin/products/:id/edit',
       name: 'admin-product-edit',
       component: () => import('@/views/admin/AdminProductEditView.vue'),
+      meta: { requiresAdmin: true }
+    },
+    {
+      path: '/admin/orders',
+      name: 'admin-orders',
+      component: () => import('@/views/admin/AdminOrderListView.vue'),
+      meta: { requiresAdmin: true }
+    },
+    {
+      path: '/admin/orders/:orderNo',
+      name: 'admin-order-detail',
+      component: () => import('@/views/admin/AdminOrderDetailView.vue'),
       meta: { requiresAdmin: true }
     },
     {

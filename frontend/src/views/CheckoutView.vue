@@ -70,6 +70,16 @@
             <span>共 {{ cartStore.selectedQuantity }} 件</span>
             <strong>¥{{ formatPrice(cartStore.selectedAmount) }}</strong>
           </div>
+          <el-button
+            class="submit-order-button"
+            type="primary"
+            size="large"
+            :loading="submitting"
+            :disabled="!selectedAddressId || cartStore.selectedItems.length === 0"
+            @click="submitOrder"
+          >
+            提交订单
+          </el-button>
         </aside>
       </div>
     </div>
@@ -84,6 +94,7 @@ import { ElMessage } from 'element-plus'
 import AppLayout from '@/components/AppLayout.vue'
 import ProductImage from '@/components/ProductImage.vue'
 import { getAddresses, type Address } from '@/api/addresses'
+import { createOrder } from '@/api/orders'
 import { useCartStore } from '@/stores/cart'
 import { getApiErrorMessage } from '@/utils/apiError'
 
@@ -92,6 +103,7 @@ const cartStore = useCartStore()
 const addresses = ref<Address[]>([])
 const selectedAddressId = ref<number>()
 const loading = ref(false)
+const submitting = ref(false)
 
 const formatPrice = (value: number) => Number(value).toFixed(2)
 
@@ -109,6 +121,42 @@ const loadCheckout = async () => {
     ElMessage.error(getApiErrorMessage(error, '结算信息加载失败'))
   } finally {
     loading.value = false
+  }
+}
+
+const submitOrder = async () => {
+  const addressId = selectedAddressId.value
+  if (!addressId) {
+    ElMessage.warning('请选择收货地址')
+    return
+  }
+  if (cartStore.selectedItems.length === 0) {
+    ElMessage.warning('请选择需要结算的商品')
+    return
+  }
+
+  submitting.value = true
+  try {
+    const response = await createOrder({
+      addressId,
+      items: cartStore.selectedItems.map((item) => ({
+        productId: item.productId,
+        quantity: item.quantity
+      }))
+    })
+    const created = response.data.data
+    await cartStore.loadCart()
+    await router.replace({
+      name: 'mock-pay',
+      query: {
+        orderNo: created.orderNo,
+        paymentNo: created.paymentNo
+      }
+    })
+  } catch (error) {
+    ElMessage.error(getApiErrorMessage(error, '订单创建失败'))
+  } finally {
+    submitting.value = false
   }
 }
 
@@ -262,6 +310,11 @@ onMounted(() => {
 .checkout-total strong {
   color: #c33f33;
   font-size: 22px;
+}
+
+.submit-order-button {
+  width: 100%;
+  margin-top: 20px;
 }
 
 @media (max-width: 900px) {

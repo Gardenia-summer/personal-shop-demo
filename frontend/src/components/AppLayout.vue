@@ -13,8 +13,10 @@
             购物车<span v-if="cartStore.totalQuantity" class="cart-count">{{ cartStore.totalQuantity }}</span>
           </RouterLink>
           <RouterLink v-if="userStore.isLoggedIn" to="/profile/addresses">地址</RouterLink>
+          <RouterLink v-if="userStore.isLoggedIn" to="/orders">订单</RouterLink>
           <RouterLink v-if="userStore.isLoggedIn" to="/">账户</RouterLink>
           <RouterLink v-if="userStore.isAdmin" to="/admin/products">商品管理</RouterLink>
+          <RouterLink v-if="userStore.isAdmin" to="/admin/orders">订单管理</RouterLink>
         </nav>
 
         <div class="topbar-actions">

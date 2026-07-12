@@ -211,6 +211,41 @@ Spring Security 规则：
 
 以上接口都需要 JWT。后端只从登录上下文获取用户 ID，不接收前端指定的用户 ID；购物车金额使用数据库中的商品价格计算。加入或增加商品数量时会校验商品已上架、库存充足且数量大于 0。
 
+## 订单模块
+
+用户接口：
+
+| 方法 | 地址 | 说明 |
+| --- | --- | --- |
+| `POST` | `/api/orders` | 使用收货地址和商品数量创建待支付订单 |
+| `GET` | `/api/orders` | 分页查询当前用户订单，可按 `status` 筛选 |
+| `GET` | `/api/orders/{orderNo}` | 查询当前用户订单详情 |
+| `PUT` | `/api/orders/{orderNo}/cancel` | 取消当前用户的待支付订单 |
+
+管理员接口：
+
+| 方法 | 地址 | 说明 |
+| --- | --- | --- |
+| `GET` | `/api/admin/orders` | 分页查询全部订单，支持 `status` 和 `orderNo` 搜索 |
+| `GET` | `/api/admin/orders/{orderNo}` | 查询任意未删除订单详情 |
+
+创建订单请求只包含地址、商品 ID 和数量，不接收商品价格：
+
+```json
+{
+  "addressId": 1,
+  "items": [
+    { "productId": 1, "quantity": 2 }
+  ]
+}
+```
+
+后端在同一个数据库事务中执行：验证地址属于当前用户、合并重复商品、查询商品真实价格、校验上架状态和库存、写入 `shop_order`、写入带名称/图片/单价快照的 `order_item`、创建 `provider = MOCK` 且 `status = INIT` 的 `payment`，最后清理对应购物车项。创建订单时不扣减库存，也不写 `inventory_log`；库存扣减与流水将在 MockPay 支付成功处理时实现。
+
+订单状态包括 `PENDING_PAYMENT`、`PAID`、`SHIPPED`、`COMPLETED`、`CANCELLED` 和预留的 `REFUNDED`。只有 `PENDING_PAYMENT` 可以取消，取消时写入 `cancelled_at` 并将初始化支付单关闭为 `CLOSED`。
+
+现有数据库不需要为本轮重新执行 `init.sql`，代码会显式写入支付渠道和状态。全新初始化时，`payment` 的默认值也已更新为 `MOCK / INIT`。
+
 前端页面：
 
 - `/login`：账号登录，支持快速填入两个测试账号。
@@ -220,10 +255,15 @@ Spring Security 规则：
 - `/products/:id`：公开商品详情。
 - `/cart`：登录用户的购物车，可修改数量、勾选、删除和清空商品。
 - `/profile/addresses`：登录用户的收货地址管理。
-- `/checkout`：展示已选商品并选择收货地址；订单提交将在下一轮实现。
+- `/checkout`：展示已选商品、选择收货地址并提交订单。
+- `/mock-pay?orderNo=xxx&paymentNo=xxx`：MockPay 模拟收银台，不产生真实交易。
+- `/orders`：当前用户订单列表，可筛选、查看、取消或继续支付。
+- `/orders/:orderNo`：当前用户订单详情。
 - `/admin/products`：管理员商品列表，可调整状态和库存。
 - `/admin/products/create`：管理员新增商品。
 - `/admin/products/:id/edit`：管理员编辑商品。
+- `/admin/orders`：管理员订单列表，可按状态和订单号查询。
+- `/admin/orders/:orderNo`：管理员订单详情。
 
 可以直接在网页中验证权限，也可以在 PowerShell 中执行：
 
@@ -263,13 +303,19 @@ Invoke-RestMethod -Uri "http://localhost:8080/api/admin/health" -Headers @{ Auth
 - 实现收货地址查询、新增、修改、逻辑删除和唯一默认地址接口。
 - 新增 `cartStore`、购物车页、地址管理页和结算地址选择区域。
 - 添加购物车与地址的用户隔离、业务规则和逻辑删除集成测试。
+- 实现订单事务创建、商品快照、服务端金额计算和唯一业务单号。
+- 实现当前用户订单列表、详情和待支付订单取消接口。
+- 实现管理员订单分页、状态筛选、订单号搜索和详情接口。
+- 创建 `MOCK / INIT` 支付记录，并预留库存流水实体和 Mapper。
+- 新增结算提交、MockPay、用户订单和管理员订单页面。
+- 添加服务端价格、事务、权限隔离、取消状态和支付记录集成测试。
 
 ## 当前占位内容
 
-- 结算页暂不创建订单；订单、库存扣减/回滚、MockPay 和其他后台业务尚未实现。
+- MockPay 当前只展示支付单；支付成功回调、幂等处理、库存扣减/回滚和后台发货尚未实现。
 - 商品图片目前只保存 URL，没有真实上传服务。
 - 尚未接入 Knife4j/Swagger、Docker Compose 和 Nginx。
 
 ## 下一轮建议
 
-建议下一轮实现订单创建与订单查询：后端重新读取商品价格、校验库存并保存订单商品快照，普通用户只能查看自己的订单。MockPay 和支付回调继续留到后续独立一轮实现。
+建议下一轮实现 MockPay 支付与幂等回调：支付成功后在事务中更新支付单和订单状态、条件扣减库存、写入 `inventory_log`，重复回调不得重复扣库存。
