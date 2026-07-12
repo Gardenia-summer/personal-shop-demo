@@ -21,6 +21,8 @@ public class ShopOrder {
     private String receiverName;
     private String receiverPhone;
     private String receiverAddress;
+    private String shippingCompany;
+    private String trackingNo;
     private String paymentNo;
     private LocalDateTime paidAt;
     private LocalDateTime shippedAt;
@@ -101,6 +103,22 @@ public class ShopOrder {
 
     public void setReceiverAddress(String receiverAddress) {
         this.receiverAddress = receiverAddress;
+    }
+
+    public String getShippingCompany() {
+        return shippingCompany;
+    }
+
+    public void setShippingCompany(String shippingCompany) {
+        this.shippingCompany = shippingCompany;
+    }
+
+    public String getTrackingNo() {
+        return trackingNo;
+    }
+
+    public void setTrackingNo(String trackingNo) {
+        this.trackingNo = trackingNo;
     }
 
     public String getPaymentNo() {

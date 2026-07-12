@@ -62,6 +62,8 @@ export interface OrderDetail {
   receiverName: string
   receiverPhone: string
   receiverAddress: string
+  shippingCompany: string | null
+  trackingNo: string | null
   paymentNo: string
   paymentProvider: 'MOCK' | null
   paymentStatus: PaymentStatus | null
@@ -88,6 +90,11 @@ export interface OrderQuery {
   orderNo?: string
 }
 
+export interface OrderShipRequest {
+  shippingCompany: string
+  trackingNo: string
+}
+
 export const createOrder = (payload: OrderCreateRequest) =>
   http.post<ApiResponse<OrderCreateResult>>('/orders', payload)
 
@@ -100,8 +107,17 @@ export const getOrder = (orderNo: string) =>
 export const cancelOrder = (orderNo: string) =>
   http.put<ApiResponse<OrderDetail>>(`/orders/${encodeURIComponent(orderNo)}/cancel`)
 
+export const confirmOrder = (orderNo: string) =>
+  http.put<ApiResponse<OrderDetail>>(`/orders/${encodeURIComponent(orderNo)}/confirm`)
+
 export const getAdminOrders = (params: OrderQuery) =>
   http.get<ApiResponse<OrderPage<OrderSummary>>>('/admin/orders', { params })
 
 export const getAdminOrder = (orderNo: string) =>
   http.get<ApiResponse<OrderDetail>>(`/admin/orders/${encodeURIComponent(orderNo)}`)
+
+export const shipAdminOrder = (orderNo: string, payload: OrderShipRequest) =>
+  http.put<ApiResponse<OrderDetail>>(
+    `/admin/orders/${encodeURIComponent(orderNo)}/ship`,
+    payload
+  )

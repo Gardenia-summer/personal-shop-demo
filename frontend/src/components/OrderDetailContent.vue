@@ -39,6 +39,27 @@
       <p class="receiver-address">{{ order.receiverAddress }}</p>
     </section>
 
+    <section
+      v-if="order.shippingCompany || order.trackingNo || order.shippedAt"
+      class="detail-section"
+    >
+      <h2>物流信息</h2>
+      <dl class="shipping-facts">
+        <div>
+          <dt>物流公司</dt>
+          <dd>{{ order.shippingCompany || '暂无' }}</dd>
+        </div>
+        <div>
+          <dt>物流单号</dt>
+          <dd>{{ order.trackingNo || '暂无' }}</dd>
+        </div>
+        <div>
+          <dt>发货时间</dt>
+          <dd>{{ order.shippedAt ? formatDateTime(order.shippedAt) : '暂无' }}</dd>
+        </div>
+      </dl>
+    </section>
+
     <section class="detail-section">
       <h2>商品明细</h2>
       <div class="order-item-list">
@@ -149,6 +170,24 @@ const formatDateTime = (value: string) => new Intl.DateTimeFormat('zh-CN', {
   color: #5f6b7d;
 }
 
+.shipping-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 28px;
+  margin: 0;
+}
+
+.shipping-facts dt {
+  color: #748092;
+  font-size: 13px;
+}
+
+.shipping-facts dd {
+  margin: 7px 0 0;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
+
 .receiver-address {
   margin: 10px 0 0;
   line-height: 1.7;
@@ -227,6 +266,10 @@ const formatDateTime = (value: string) => new Intl.DateTimeFormat('zh-CN', {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .shipping-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .order-item-row {
     grid-template-columns: 64px minmax(0, 1fr) auto;
   }
@@ -243,6 +286,10 @@ const formatDateTime = (value: string) => new Intl.DateTimeFormat('zh-CN', {
 
 @media (max-width: 520px) {
   .order-facts dl {
+    grid-template-columns: 1fr;
+  }
+
+  .shipping-facts {
     grid-template-columns: 1fr;
   }
 

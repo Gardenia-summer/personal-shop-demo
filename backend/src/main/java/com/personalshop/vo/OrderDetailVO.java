@@ -14,6 +14,8 @@ public record OrderDetailVO(
         String receiverName,
         String receiverPhone,
         String receiverAddress,
+        String shippingCompany,
+        String trackingNo,
         String paymentNo,
         String paymentProvider,
         String paymentStatus,

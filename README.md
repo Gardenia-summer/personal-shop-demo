@@ -1,6 +1,6 @@
 # Personal Shop Demo / 个人自营商城 Demo
 
-Personal Shop Demo 是一个用于技术学习和求职展示的前后端分离电商项目。项目不用于真实经营，不接入真实支付，不产生真实交易；后续支付模块会使用 MockPay 模拟支付。
+Personal Shop Demo 是一个用于技术学习和求职展示的前后端分离电商项目。项目不用于真实经营，不接入真实支付，不产生真实交易；支付模块使用 MockPay 模拟支付。
 
 ## 技术栈
 
@@ -81,10 +81,16 @@ GET http://localhost:8080/api/health
 sql/init.sql
 ```
 
-如果本机已安装 MySQL 命令行客户端，可以在项目根目录执行：
+如果本机已安装 MySQL 命令行客户端，先在 PowerShell 中登录并指定 UTF-8：
 
 ```powershell
-mysql -uroot -p < sql/init.sql
+mysql --default-character-set=utf8mb4 -uroot -p
+```
+
+输入密码并进入 `mysql>` 后执行；请按自己的项目位置调整路径：
+
+```sql
+source E:/AIProjects/Personshop/sql/init.sql;
 ```
 
 也可以使用 MySQL Workbench、DataGrip 等数据库工具打开 `sql/init.sql` 后整段执行。
@@ -104,6 +110,14 @@ SHOW TABLES;
 SELECT username, role, status FROM `user`;
 SELECT name, price, stock FROM product;
 ```
+
+已经初始化过数据库的项目不要重新执行完整的 `init.sql`，本轮只需要执行物流字段增量迁移：
+
+```sql
+source E:/AIProjects/Personshop/sql/migrations/20260712_add_order_shipping.sql;
+```
+
+该脚本可重复执行，会在 `shop_order` 缺少字段时添加 `shipping_company` 和 `tracking_no`，不会删除现有订单或演示数据。
 
 ## 数据表说明
 
@@ -221,6 +235,7 @@ Spring Security 规则：
 | `GET` | `/api/orders` | 分页查询当前用户订单，可按 `status` 筛选 |
 | `GET` | `/api/orders/{orderNo}` | 查询当前用户订单详情 |
 | `PUT` | `/api/orders/{orderNo}/cancel` | 取消当前用户的待支付订单 |
+| `PUT` | `/api/orders/{orderNo}/confirm` | 当前用户确认自己的已发货订单 |
 
 管理员接口：
 
@@ -228,6 +243,7 @@ Spring Security 规则：
 | --- | --- | --- |
 | `GET` | `/api/admin/orders` | 分页查询全部订单，支持 `status` 和 `orderNo` 搜索 |
 | `GET` | `/api/admin/orders/{orderNo}` | 查询任意未删除订单详情 |
+| `PUT` | `/api/admin/orders/{orderNo}/ship` | 管理员填写物流信息并发货 |
 
 创建订单请求只包含地址、商品 ID 和数量，不接收商品价格：
 
@@ -242,7 +258,14 @@ Spring Security 规则：
 
 后端在同一个数据库事务中执行：验证地址属于当前用户、合并重复商品、查询商品真实价格、校验上架状态和库存、写入 `shop_order`、写入带名称/图片/单价快照的 `order_item`、创建 `provider = MOCK` 且 `status = INIT` 的 `payment`，最后清理对应购物车项。创建订单时不扣减库存，也不写 `inventory_log`；库存会在 MockPay 支付成功时扣减。
 
-订单状态包括 `PENDING_PAYMENT`、`PAID`、`SHIPPED`、`COMPLETED`、`CANCELLED` 和预留的 `REFUNDED`。只有 `PENDING_PAYMENT` 可以取消，取消时写入 `cancelled_at` 并将初始化支付单关闭为 `CLOSED`。
+订单状态包括 `PENDING_PAYMENT`、`PAID`、`SHIPPED`、`COMPLETED`、`CANCELLED` 和预留的 `REFUNDED`。主要流转规则如下：
+
+- `PENDING_PAYMENT -> PAID`：MockPay 成功，扣减库存并记录支付时间。
+- `PAID -> SHIPPED`：仅管理员可以填写物流公司和物流单号后发货，并记录 `shipped_at`。
+- `SHIPPED -> COMPLETED`：仅订单所属用户可以确认收货，并记录 `completed_at`。
+- `PENDING_PAYMENT -> CANCELLED`：仅订单所属用户可以取消，并记录 `cancelled_at`。
+
+发货和确认收货都使用状态条件更新。非目标状态、重复发货和重复确认会返回清晰的业务错误，不会覆盖已有物流或完成信息。
 
 现有数据库不需要为本轮重新执行 `init.sql`，代码会显式写入支付渠道和状态。全新初始化时，`payment` 的默认值也已更新为 `MOCK / INIT`。
 
@@ -283,12 +306,12 @@ Spring Security 规则：
 - `/mock-pay?orderNo=xxx&paymentNo=xxx`：MockPay 模拟收银台，可模拟成功、失败和超时。
 - `/payment-result?paymentNo=xxx`：查询后端支付记录并展示支付结果。
 - `/orders`：当前用户订单列表，可筛选、查看、取消或继续支付。
-- `/orders/:orderNo`：当前用户订单详情。
+- `/orders/:orderNo`：当前用户订单详情；已发货订单可确认收货并查看物流信息。
 - `/admin/products`：管理员商品列表，可调整状态和库存。
 - `/admin/products/create`：管理员新增商品。
 - `/admin/products/:id/edit`：管理员编辑商品。
 - `/admin/orders`：管理员订单列表，可按状态和订单号查询。
-- `/admin/orders/:orderNo`：管理员订单详情。
+- `/admin/orders/:orderNo`：管理员订单详情；已支付订单可填写物流公司和物流单号后发货。
 
 可以直接在网页中验证权限，也可以在 PowerShell 中执行：
 
@@ -339,13 +362,17 @@ Invoke-RestMethod -Uri "http://localhost:8080/api/admin/health" -Headers @{ Auth
 - 实现支付通知成功日志和独立事务失败留痕。
 - 新增 MockPay 三种模拟操作和支付结果页面。
 - 添加重复成功、金额篡改、库存不足和取消订单支付测试。
+- 实现管理员对已支付订单发货，保存物流公司、物流单号和发货时间。
+- 实现订单所属用户确认收货，保存完成时间并校验订单状态。
+- 新增管理员发货弹窗、用户确认收货按钮和订单物流信息展示。
+- 添加发货权限、状态流转、用户归属和重复操作集成测试。
 
 ## 当前占位内容
 
-- 后台发货、用户确认收货、退款和库存回滚尚未实现。
+- 退款和库存回滚尚未实现。
 - 商品图片目前只保存 URL，没有真实上传服务。
 - 尚未接入 Knife4j/Swagger、Docker Compose 和 Nginx。
 
 ## 下一轮建议
 
-建议下一轮实现订单履约：管理员发货、用户确认收货、订单状态流转校验，并补充发货时间和完成时间展示。
+建议下一轮实现后台订单操作审计与取消后的库存/退款策略，或开始接入 Knife4j/Swagger，为现有接口生成可展示、可调试的 API 文档。

@@ -135,6 +135,8 @@ CREATE TABLE shop_order
     receiver_name    VARCHAR(50)     NOT NULL COMMENT 'Receiver name snapshot',
     receiver_phone   VARCHAR(20)     NOT NULL COMMENT 'Receiver phone snapshot',
     receiver_address VARCHAR(255)    NOT NULL COMMENT 'Receiver address snapshot',
+    shipping_company VARCHAR(100)    NULL COMMENT 'Shipping company',
+    tracking_no      VARCHAR(100)    NULL COMMENT 'Tracking number',
     payment_no       VARCHAR(64)     NULL COMMENT 'Payment number',
     paid_at          DATETIME        NULL COMMENT 'Paid time',
     shipped_at       DATETIME        NULL COMMENT 'Shipped time',

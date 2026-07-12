@@ -20,6 +20,14 @@
           </div>
           <div class="heading-actions">
             <el-button
+              v-if="order.status === 'SHIPPED'"
+              type="success"
+              @click="confirmReceipt"
+            >
+              <PackageCheck :size="18" aria-hidden="true" />
+              确认收货
+            </el-button>
+            <el-button
               v-if="order.status === 'PENDING_PAYMENT'"
               plain
               type="danger"
@@ -47,11 +55,11 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowLeft } from '@lucide/vue'
+import { ArrowLeft, PackageCheck } from '@lucide/vue'
 
 import AppLayout from '@/components/AppLayout.vue'
 import OrderDetailContent from '@/components/OrderDetailContent.vue'
-import { cancelOrder, getOrder, type OrderDetail } from '@/api/orders'
+import { cancelOrder, confirmOrder, getOrder, type OrderDetail } from '@/api/orders'
 import { getApiErrorMessage, getApiErrorStatus } from '@/utils/apiError'
 
 const route = useRoute()
@@ -108,6 +116,24 @@ const cancelPendingOrder = async () => {
   }
 }
 
+const confirmReceipt = async () => {
+  if (!order.value) return
+  try {
+    await ElMessageBox.confirm('确认已经收到该订单的全部商品吗？', '确认收货', {
+      type: 'warning',
+      confirmButtonText: '确认收货',
+      cancelButtonText: '暂不确认'
+    })
+    const response = await confirmOrder(order.value.orderNo)
+    order.value = response.data.data
+    ElMessage.success('确认收货成功')
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') {
+      ElMessage.error(getApiErrorMessage(error, '确认收货失败'))
+    }
+  }
+}
+
 onMounted(() => {
   void loadOrder()
 })
@@ -150,6 +176,12 @@ onMounted(() => {
 
 .heading-actions .el-button {
   margin-left: 0;
+}
+
+.heading-actions :deep(.el-button > span) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
 
 @media (max-width: 620px) {

@@ -22,6 +22,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.personalshop.common.PageResult;
 import com.personalshop.dto.OrderCreateItemRequest;
 import com.personalshop.dto.OrderCreateRequest;
+import com.personalshop.dto.OrderShipRequest;
 import com.personalshop.entity.CartItem;
 import com.personalshop.entity.OrderItem;
 import com.personalshop.entity.Payment;
@@ -190,6 +191,31 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    @Transactional
+    public OrderDetailVO confirmCurrentUserOrder(String orderNo) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        ShopOrder order = getOwnedOrder(orderNo, userId);
+        if (OrderStatus.COMPLETED.name().equals(order.getStatus())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "订单已完成，请勿重复确认收货");
+        }
+        if (!OrderStatus.SHIPPED.name().equals(order.getStatus())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "只有已发货订单可以确认收货");
+        }
+
+        LocalDateTime completedAt = LocalDateTime.now();
+        int updated = orderMapper.update(null, Wrappers.<ShopOrder>lambdaUpdate()
+                .eq(ShopOrder::getId, order.getId())
+                .eq(ShopOrder::getUserId, userId)
+                .eq(ShopOrder::getStatus, OrderStatus.SHIPPED.name())
+                .set(ShopOrder::getStatus, OrderStatus.COMPLETED.name())
+                .set(ShopOrder::getCompletedAt, completedAt));
+        if (updated != 1) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "订单状态已变化，请刷新后重试");
+        }
+        return toOrderDetail(getOwnedOrder(orderNo, userId));
+    }
+
+    @Override
     public PageResult<OrderSummaryVO> listAdminOrders(
             long page,
             long size,
@@ -206,12 +232,32 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public OrderDetailVO getAdminOrder(String orderNo) {
-        ShopOrder order = orderMapper.selectOne(Wrappers.<ShopOrder>lambdaQuery()
-                .eq(ShopOrder::getOrderNo, orderNo));
-        if (order == null) {
-            throw new BusinessException(HttpStatus.NOT_FOUND, "订单不存在");
+        return toOrderDetail(getExistingOrder(orderNo));
+    }
+
+    @Override
+    @Transactional
+    public OrderDetailVO shipAdminOrder(String orderNo, OrderShipRequest request) {
+        ShopOrder order = getExistingOrder(orderNo);
+        if (OrderStatus.SHIPPED.name().equals(order.getStatus())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "订单已发货，请勿重复发货");
         }
-        return toOrderDetail(order);
+        if (!OrderStatus.PAID.name().equals(order.getStatus())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "只有已支付订单可以发货");
+        }
+
+        LocalDateTime shippedAt = LocalDateTime.now();
+        int updated = orderMapper.update(null, Wrappers.<ShopOrder>lambdaUpdate()
+                .eq(ShopOrder::getId, order.getId())
+                .eq(ShopOrder::getStatus, OrderStatus.PAID.name())
+                .set(ShopOrder::getStatus, OrderStatus.SHIPPED.name())
+                .set(ShopOrder::getShippingCompany, request.shippingCompany().trim())
+                .set(ShopOrder::getTrackingNo, request.trackingNo().trim())
+                .set(ShopOrder::getShippedAt, shippedAt));
+        if (updated != 1) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "订单状态已变化，请刷新后重试");
+        }
+        return toOrderDetail(getExistingOrder(orderNo));
     }
 
     private PageResult<OrderSummaryVO> selectOrderPage(
@@ -313,6 +359,8 @@ public class OrderServiceImpl implements OrderService {
                 order.getReceiverName(),
                 order.getReceiverPhone(),
                 order.getReceiverAddress(),
+                order.getShippingCompany(),
+                order.getTrackingNo(),
                 order.getPaymentNo(),
                 payment == null ? null : payment.getProvider(),
                 payment == null ? null : payment.getStatus(),
@@ -351,6 +399,15 @@ public class OrderServiceImpl implements OrderService {
         ShopOrder order = orderMapper.selectOne(Wrappers.<ShopOrder>lambdaQuery()
                 .eq(ShopOrder::getOrderNo, orderNo)
                 .eq(ShopOrder::getUserId, userId));
+        if (order == null) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, "订单不存在");
+        }
+        return order;
+    }
+
+    private ShopOrder getExistingOrder(String orderNo) {
+        ShopOrder order = orderMapper.selectOne(Wrappers.<ShopOrder>lambdaQuery()
+                .eq(ShopOrder::getOrderNo, orderNo));
         if (order == null) {
             throw new BusinessException(HttpStatus.NOT_FOUND, "订单不存在");
         }

@@ -99,6 +99,8 @@ CREATE TABLE shop_order
     receiver_name    VARCHAR(50)    NOT NULL,
     receiver_phone   VARCHAR(20)    NOT NULL,
     receiver_address VARCHAR(255)   NOT NULL,
+    shipping_company VARCHAR(100)   NULL,
+    tracking_no      VARCHAR(100)   NULL,
     payment_no       VARCHAR(64)    NULL,
     paid_at          TIMESTAMP      NULL,
     shipped_at       TIMESTAMP      NULL,

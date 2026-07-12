@@ -3,12 +3,15 @@ package com.personalshop.controller;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.personalshop.common.ApiResponse;
 import com.personalshop.common.PageResult;
+import com.personalshop.dto.OrderShipRequest;
 import com.personalshop.service.OrderService;
 import com.personalshop.vo.OrderDetailVO;
 import com.personalshop.vo.OrderSummaryVO;
@@ -17,6 +20,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.Valid;
 
 @Validated
 @RestController
@@ -51,5 +55,15 @@ public class AdminOrderController {
             @Size(max = 64, message = "订单号不能超过 64 个字符") String orderNo
     ) {
         return ApiResponse.success(orderService.getAdminOrder(orderNo));
+    }
+
+    @PutMapping("/{orderNo}/ship")
+    public ApiResponse<OrderDetailVO> ship(
+            @PathVariable
+            @NotBlank(message = "订单号不能为空")
+            @Size(max = 64, message = "订单号不能超过 64 个字符") String orderNo,
+            @Valid @RequestBody OrderShipRequest request
+    ) {
+        return ApiResponse.success("订单发货成功", orderService.shipAdminOrder(orderNo, request));
     }
 }

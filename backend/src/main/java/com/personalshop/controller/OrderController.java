@@ -70,4 +70,13 @@ public class OrderController {
     ) {
         return ApiResponse.success("订单已取消", orderService.cancelCurrentUserOrder(orderNo));
     }
+
+    @PutMapping("/{orderNo}/confirm")
+    public ApiResponse<OrderDetailVO> confirm(
+            @PathVariable
+            @NotBlank(message = "订单号不能为空")
+            @Size(max = 64, message = "订单号不能超过 64 个字符") String orderNo
+    ) {
+        return ApiResponse.success("确认收货成功", orderService.confirmCurrentUserOrder(orderNo));
+    }
 }
